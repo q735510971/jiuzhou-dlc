@@ -1,0 +1,101 @@
+
+===== PAGE 1 =====
+Product Management, July 2024
+
+===== PAGE 2 =====
+Version History
+2
+•
+•
+•
+
+===== PAGE 3 =====
+Purpose & Scope
+▪ This document is intended for OEMs that are integrating Trustonic’s DPC APK into OEM firmware to support partners to 
+make use of our Telecoms Platform Solution for enabling Device Financing and/or SIM Control solution on OEM devices
+▪ This guide is intended to provide directional steps needed to integrate the Telecoms Setup APK (TSA), and the additional 
+firmware controls needed to secure devices from bypassing the TSA APK
+▪ It is critical that OEMs ensure steps are taken on their firmware to protect against firmware bypass by following the 
+recommended steps.
+3
+
+===== PAGE 4 =====
+Trustonic DPC - Integration Requirements 
+▪ Requirement: Google Device Hardening 
+▪ https://docs.partner.android.com/gms/building/integrating/device-lock/requirements
+▪ Please note to access the documents you will need to sign-in with you GMS license account credentials.
+▪ Requirement: whitelist TSA as a privileged/system app (OEM’s including TSA as part of the firmware)
+▪ Instructions from Google for whitelisting the TSA to be a privileged system application
+▪ https://source.android.com/devices/tech/config/perms-allowlist
+▪ Trustonic will provide the TSA APK along with permissions whitelist file 
+▪ Initially TSA playground apk will be shared to start firmware integration process & testing on Trustonic Playground environment.
+▪ TSA production apk will be shared as we approach to final firmware. ( Only production TSA apk to be included in final production firmware )
+▪ Requirement: Add intent in Setup Wizard to start-up the Telecom Setup APK  [com.trustonic.telecoms.setup.start]
+▪ Refer to this embedded PDF document for further guidance.
+How to add 
+intent for Trustonic set up a
+4
+===== PAGE 5 =====
+Trustonic DPC - Integration Requirements 
+Additional Mandatory Requirements: for OEM firmware controls
+▪ Device is Android AER (Android Enterprise Recommended )
+▪ Mandatory Internet at start-up (Allow set up of device over mobile data or wifi)
+▪ Locked Bootloader
+▪ Ensure IMEI cannot be changed
+▪ Disable Apply Update from SD Card
+▪ Disable Apply Update from ADB from Recovery Menu
+▪ Disable adding multiple users to device
+▪ Telecom Client – App Info – Mobile Data & WiFi – Background data: this needs to be permanently enabled.
+▪ Telecom client – App info – Mobile data & WiFi – Unrestricted data usage: this needs to be permanently enabled.
+▪ When Battery Saver Enabled – Allow Telecom Client to run in background
+5
+===== PAGE 6 =====
+Trustonic DPC – Grant Notification Permission
+▪ In Android 13, Notification permissions are disabled by default for applications. 
+▪ You need to allow Telecom client show notifications.
+▪ This permission must be granted to Telecoms Client. (Package name: com.trustonic.telecoms.standard.dpc)
+▪ android.permission.POST_NOTIFICATIONS
+▪ As Telecom client is not preloaded to device firmware and downloaded only when device is registered for finance, 
+granting of this permission will not impact CTS.
+6
+===== PAGE 7 =====
+Trustonic DPC – Permission to disable Factory Reset Protection (FRP)
+▪ In Android 12, the clients as a device owner app can disable FRP, using the following API by passing restrictions to the GMS package to 
+disable FRP:
+▪ https://developer.android.com/reference/android/app/admin/DevicePolicyManager#setApplicationRestrictions(android.content.
+ComponentName,%20java.lang.String,%20android.os.Bundle)
+▪ In Android 13, the client is recognised as a restricted device owner (finance device owner) and receives "java.lang.SecurityException: 
+▪ Calling identity is not authorized " when it tries to disable FRP.
+▪ OEM to provide permission to our client app so that it doesn't receive this exception error and is allowed to disable FRP. 
+▪ Package name of client to be granted this permission ( com.trustonic.telecoms.standard.dpc)
+7
+===== PAGE 8 =====
+Carrier Certificate – must be included by the OEM in firmware
+▪ To provide carrier privileges to Trustonic Telecom client, please include carrier_certificate_string_array to these xml files
+▪ https://android.googlesource.com/platform/packages/apps/CarrierConfig/+/refs/heads/android13-platform-release/res/xml/vendor.xml
+▪ Changes below must be included in the above vendor.xml files.
+▪ In case customised carrierconfig from chipset vendor is used, these changes needs to be included in those xml files.
+<carrier_config_list>
+<carrier_config> <string-array name="carrier_certificate_string_array" num=“2"> 
+<itemvalue="8C960CA3CBF4A9DA851774F2DE072E57B1289A9CF7D6BDA4A6B386A42BC4FFB3:com.trustonic.telecoms.standard.dlc,com.trustonic.telecoms.client.standard.dlc.playground,com.trustonic.teleco
+ms.standard.dpc"/> 
+<item value="7413E2B365230E1BCB294D687C3B87EE5BC7E3F9:com.trustonic.telecoms.standard.dlc,com.trustonic.telecoms.client.standard.dlc.playground,com.trustonic.telecoms.standard.dpc"/> 
+</string-array> 
+<string name="call_screening_app">com.trustonic.telecoms.standard.dpc/com.trustonic.telecoms.entrypoint.carrier.CallScreeningService</string>
+<string name="call_redirection_service_component_name_string">com.trustonic.telecoms.standard.dpc/com.trustonic.telecoms.entrypoint.carrier.CallRedirectionService</string></carrier_config>
+</carrier_config_list>
+8
+===== PAGE 9 =====
+Include patch for bug: b/220644041
+• Ensure the bug (b/220644041) fix referenced in this ticket is applied to the build and the reference file is patched.
+• https://android-review.googlesource.com/c/platform/packages/services/Telecomm/+/1992710
+9
+===== PAGE 10 =====
+Include patch for bug: SPCSS01360367
+• In Unisoc chipset we have seen a specific issue. When the device is finance locked unable to go back after opening settings menu.
+Services/core/java/com/android/server/policy/UnisocPhoneWindowManager.java  
+On row 740 the handleBack method intercept back-button ACTION_UP event continue dispatch if only a short click. 
+Modify the code here that just long click event will be return. 
+Normal back-button click event will still working.
+• This issue has been also raised to Unisoc, please see ticket number: SPCSS01360367
+10
